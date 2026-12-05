@@ -28,6 +28,15 @@ const views = (page: Page) =>
 const customerLink = (page: Page) =>
   page.getByRole("button", { name: /customer_id 9021, open customers\.id/ });
 
+const peek = (page: Page) => page.getByRole("dialog", { name: "Row details" });
+const openFiltered = (page: Page) =>
+  peek(page).getByRole("button", { name: "Open customers filtered" });
+/** Click the key on the first order, then take the jump to the table from the dialog. */
+async function jump(page: Page) {
+  await customerLink(page).click();
+  await openFiltered(page).click();
+}
+
 test.describe("following a foreign key", () => {
   test("a foreign key value in the grid is a link; other columns are not", async ({
     page,
@@ -39,11 +48,70 @@ test.describe("following a foreign key", () => {
     await expect(page.locator(".fklink")).toHaveCount(3);
   });
 
-  test("clicking it opens the referenced table filtered to that row, with the row open", async ({
+  test("clicking it shows the referenced row in a dialog and goes nowhere", async ({
     page,
   }) => {
     await openOrders(page);
     await customerLink(page).click();
+    const dialog = peek(page);
+    await expect(dialog).toContainText("Example Customer One");
+    await expect(dialog.locator(".rowpanel__name")).toHaveText(
+      "customers · id 9021",
+    );
+    // Read-only, one row, and the table behind is where it was.
+    await expect(dialog).toContainText("Read-only · 1 row");
+    await expect(
+      page.getByRole("table", { name: "Rows of orders" }),
+    ).toBeVisible();
+    await expect(page.getByLabel("WHERE filter")).toHaveValue("");
+    await expect(page.getByRole("button", { name: /^Back to/ })).toHaveCount(0);
+    // One row was read, from the referenced table, and it is the only read that followed.
+    const calls = await page.evaluate(
+      () =>
+        (
+          window as unknown as {
+            __rowCalls: { table: string; offset: number; count?: number }[];
+          }
+        ).__rowCalls,
+    );
+    expect(calls.at(-1)).toMatchObject({
+      table: "customers",
+      offset: 0,
+      count: 1,
+    });
+    expect((await views(page)).at(-1)).toEqual({ filter: "`id` = 9021" });
+    // No arrows between rows, and no way back: this is the first key.
+    await expect(dialog.getByRole("button", { name: "Next row" })).toHaveCount(
+      0,
+    );
+    await expect(
+      dialog.getByRole("button", { name: "Back", exact: true }),
+    ).toHaveCount(0);
+  });
+
+  test("Esc and Close leave exactly where you were", async ({ page }) => {
+    await openOrders(page);
+    await customerLink(page).click();
+    await expect(peek(page)).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(peek(page)).toHaveCount(0);
+    await expect(customerLink(page)).toBeFocused();
+    await expect(page.getByRole("button", { name: /^Back to/ })).toHaveCount(0);
+    await expect(page.locator(".rowpanel")).toHaveCount(0);
+    await customerLink(page).click();
+    await peek(page)
+      .getByRole("button", { name: /^Close/ })
+      .click();
+    await expect(peek(page)).toHaveCount(0);
+    await expect(page.getByLabel("WHERE filter")).toHaveValue("");
+  });
+
+  test("Open customers filtered opens the table at that row, with the row open", async ({
+    page,
+  }) => {
+    await openOrders(page);
+    await jump(page);
+    await expect(peek(page)).toHaveCount(0);
     await expect(
       page.getByRole("table", { name: "Rows of customers" }),
     ).toBeVisible();
@@ -53,7 +121,6 @@ test.describe("following a foreign key", () => {
     await expect(page.locator(".rowpanel")).toContainText(
       "Example Customer One",
     );
-    expect((await views(page)).at(-1)).toEqual({ filter: "`id` = 9021" });
     // One panel, for the customer that was found, not the order the click came from.
     await expect(page.locator(".rowpanel")).toHaveCount(1);
     await expect(page.locator(".rowpanel")).not.toContainText("48213");
@@ -78,6 +145,7 @@ test.describe("following a foreign key", () => {
       .getByRole("button", { name: /customer_id \d+, open customers\.id/ })
       .first()
       .click();
+    await openFiltered(page).click();
     await page.getByRole("table", { name: "Rows of customers" }).waitFor();
     await page.getByRole("button", { name: "Back to orders" }).click();
     await expect(
@@ -96,7 +164,7 @@ test.describe("following a foreign key", () => {
 
   test("clearing the filter drops the Back button", async ({ page }) => {
     await openOrders(page);
-    await customerLink(page).click();
+    await jump(page);
     await expect(
       page.getByRole("button", { name: "Back to orders" }),
     ).toBeVisible();
@@ -107,7 +175,7 @@ test.describe("following a foreign key", () => {
 
   test("opening another table drops the Back button", async ({ page }) => {
     await openOrders(page);
-    await customerLink(page).click();
+    await jump(page);
     await expect(
       page.getByRole("button", { name: "Back to orders" }),
     ).toBeVisible();
@@ -118,20 +186,34 @@ test.describe("following a foreign key", () => {
     await expect(page.getByRole("button", { name: /^Back to/ })).toHaveCount(0);
   });
 
-  test("the row dialog has a chip that follows the key", async ({ page }) => {
+  test("the row dialog has a chip that peeks; the arrow returns to the row dialog", async ({
+    page,
+  }) => {
     await openOrders(page);
     await page.getByRole("row").nth(1).click();
     await page.getByRole("button", { name: "Expand row in a dialog" }).click();
-    const dialog = page.getByRole("dialog", { name: "Row details" });
+    const dialog = peek(page);
     const chip = dialog.getByRole("button", { name: "Open customers.id" });
     await expect(chip).toHaveText("→ customers.id");
     // Only the key's column has one.
     await expect(dialog.locator(".fkchip")).toHaveCount(1);
     await chip.click();
-    await expect(page.getByLabel("WHERE filter")).toHaveValue("`id` = 9021");
-    await expect(page.getByRole("dialog", { name: "Row details" })).toHaveCount(
-      0,
-    );
+    // The peek takes the row dialog's place: one dialog, showing the customer.
+    await expect(peek(page)).toHaveCount(1);
+    await expect(peek(page)).toContainText("Example Customer One");
+    await expect(page.getByLabel("WHERE filter")).toHaveValue("");
+    await expect(page.getByRole("button", { name: /^Back to/ })).toHaveCount(0);
+    // The arrow brings the order back.
+    await peek(page).getByRole("button", { name: "Back", exact: true }).click();
+    await expect(peek(page)).toContainText("Row 1 of 3");
+    await expect(peek(page)).toContainText("48213");
+    // And Esc from the peek leaves everything, not one step.
+    await peek(page).getByRole("button", { name: "Open customers.id" }).click();
+    await page.keyboard.press("Escape");
+    await expect(peek(page)).toHaveCount(0);
+    await expect(
+      page.getByRole("table", { name: "Rows of orders" }),
+    ).toBeVisible();
   });
 
   test("rows that are still the old page's cannot be followed", async ({
@@ -147,48 +229,154 @@ test.describe("following a foreign key", () => {
     await expect(page.locator(".fklink")).toHaveCount(3);
   });
 
-  test("a key into its own table can be followed again and again; Back is one step", async ({
+  test("a key inside the dialog replaces its row; the arrow goes back one step at a time", async ({
     page,
   }) => {
     await openOrders(page);
     await page
       .getByRole("button", { name: /customer_id 4417, open customers\.id/ })
       .click();
-    await expect(page.getByLabel("WHERE filter")).toHaveValue("`id` = 4417");
-    await expect(page.locator(".rowpanel")).toContainText(
-      "Example Customer Two",
+    await expect(peek(page)).toContainText("Example Customer Two");
+    // Customer 4417 was referred by 9021: the same table, a new row, in the same dialog.
+    await peek(page).getByRole("button", { name: "Open customers.id" }).click();
+    await expect(peek(page)).toHaveCount(1);
+    await expect(peek(page)).toContainText("Example Customer One");
+    await expect(peek(page).locator(".rowpanel__name")).toHaveText(
+      "customers · id 9021",
     );
-    // Customer 4417 was referred by 9021: the same table, a new row, and it opens too.
-    await page
-      .getByRole("button", { name: /referred_by 9021, open customers\.id/ })
-      .click();
-    await expect(page.getByLabel("WHERE filter")).toHaveValue("`id` = 9021");
-    await expect(page.locator(".rowpanel")).toContainText(
-      "Example Customer One",
-    );
-    // Back goes to the place left last, in customers, and not to orders.
-    await page.getByRole("button", { name: "Back to customers" }).click();
-    await expect(page.getByLabel("WHERE filter")).toHaveValue("`id` = 4417");
+    // The first customer has no referrer: nothing more to follow.
+    await expect(peek(page).locator(".fkchip")).toHaveCount(0);
+    await peek(page).getByRole("button", { name: "Back", exact: true }).click();
+    await expect(peek(page)).toContainText("Example Customer Two");
+    // Back at the first key, opened from the table: there is no step left.
     await expect(
-      page.getByRole("table", { name: "Rows of customers" }),
-    ).toBeVisible();
+      peek(page).getByRole("button", { name: "Back", exact: true }),
+    ).toHaveCount(0);
+    // Nothing was navigated all that time.
+    await expect(page.getByLabel("WHERE filter")).toHaveValue("");
     await expect(page.getByRole("button", { name: /^Back to/ })).toHaveCount(0);
+  });
+
+  test("Open filtered on a chained row goes to that row, and Back returns to the order table", async ({
+    page,
+  }) => {
+    await openOrders(page);
+    await page
+      .getByRole("button", { name: /customer_id 4417, open customers\.id/ })
+      .click();
+    await peek(page).getByRole("button", { name: "Open customers.id" }).click();
+    await openFiltered(page).click();
+    await expect(page.getByLabel("WHERE filter")).toHaveValue("`id` = 9021");
+    await page.getByRole("button", { name: "Back to orders" }).click();
+    await expect(
+      page.getByRole("table", { name: "Rows of orders" }),
+    ).toBeVisible();
+  });
+
+  test("a row that is not there says so, and still offers the table", async ({
+    page,
+  }) => {
+    await openOrders(page);
+    await page.evaluate(() => {
+      (window as unknown as { __missingCustomer: string }).__missingCustomer =
+        "9021";
+    });
+    await customerLink(page).click();
+    await expect(peek(page)).toContainText("No row found");
+    await expect(peek(page)).toContainText("customers has no row where");
+    await expect(openFiltered(page)).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(peek(page)).toHaveCount(0);
+    await expect(
+      page.getByRole("table", { name: "Rows of orders" }),
+    ).toBeVisible();
+  });
+
+  test("a slow read can be cancelled, and tried again", async ({ page }) => {
+    await openOrders(page);
+    await page.evaluate(() => {
+      (window as unknown as { __rowDelay: number }).__rowDelay = 3000;
+    });
+    await customerLink(page).click();
+    await expect(peek(page)).toContainText("Reading customers…");
+    await peek(page).getByRole("button", { name: "Cancel" }).click();
+    await expect(peek(page)).toContainText("Stopped.");
+    await page.evaluate(() => {
+      (window as unknown as { __rowDelay: number }).__rowDelay = 0;
+    });
+    await peek(page).getByRole("button", { name: "Try again" }).click();
+    await expect(peek(page)).toContainText("Example Customer One");
+  });
+
+  test("a read that fails is shown, and the table is still one click away", async ({
+    page,
+  }) => {
+    await openOrders(page);
+    await page.evaluate(() => {
+      (window as unknown as { __FAIL_ROWS__: boolean }).__FAIL_ROWS__ = true;
+    });
+    await customerLink(page).click();
+    await expect(peek(page).getByRole("alert")).toContainText(
+      "SELECT command denied to user",
+    );
+    await expect(openFiltered(page)).toBeVisible();
+  });
+
+  test("a key that matches several rows shows the first and says so", async ({
+    page,
+  }) => {
+    await openOrders(page);
+    await page.evaluate(() => {
+      (window as unknown as { __twinCustomer: boolean }).__twinCustomer = true;
+    });
+    await customerLink(page).click();
+    await expect(peek(page)).toContainText("Read-only · first of several rows");
+  });
+
+  test("the columns hidden in the referenced table stay out of the peek", async ({
+    page,
+  }) => {
+    await openOrders(page);
+    await page
+      .getByRole("list", { name: "Tables" })
+      .getByRole("button", { name: /^customers/ })
+      .click();
+    await page.getByRole("table", { name: "Rows of customers" }).waitFor();
+    await page.getByRole("button", { name: /^Columns/ }).click();
+    await page
+      .getByRole("group", { name: "Columns" })
+      .getByRole("checkbox", { name: /^name\b/ })
+      .uncheck({ force: true });
+    await page
+      .getByRole("list", { name: "Tables" })
+      .getByRole("button", { name: /^orders/ })
+      .click();
+    await page.getByRole("table", { name: "Rows of orders" }).waitFor();
+    await customerLink(page).click();
+    await expect(peek(page).locator(".rowpanel__label")).toContainText(
+      "1 hidden",
+    );
+    await expect(peek(page)).not.toContainText("Example Customer One");
+    // The key to the referrer is still shown for a row that has one.
+    await peek(page)
+      .getByRole("button", { name: /^Close/ })
+      .click();
+    await page
+      .getByRole("button", { name: /customer_id 4417, open customers\.id/ })
+      .click();
+    await expect(peek(page).locator(".fkchip")).toHaveCount(1);
   });
 
   test("a customer with no referrer has no link on that column", async ({
     page,
   }) => {
     await openOrders(page);
-    await page
-      .getByRole("button", { name: /customer_id 9021, open customers\.id/ })
-      .click();
-    await expect(page.locator(".rowpanel")).toContainText(
-      "Example Customer One",
-    );
-    await expect(page.locator(".fklink")).toHaveCount(0);
+    await customerLink(page).click();
+    await expect(peek(page)).toContainText("Example Customer One");
+    await expect(peek(page).locator(".fkchip")).toHaveCount(0);
   });
 
-  test("Enter on the link follows it; the arrow keys still move between rows", async ({
+  test("Enter on the link opens the peek; the arrow keys still move between rows", async ({
     page,
   }) => {
     await openOrders(page);
@@ -198,6 +386,8 @@ test.describe("following a foreign key", () => {
     await expect(page.getByRole("row").nth(2)).toBeFocused();
     await first.focus();
     await page.keyboard.press("Enter");
-    await expect(page.getByLabel("WHERE filter")).toHaveValue("`id` = 9021");
+    await expect(peek(page)).toContainText("Example Customer One");
+    // The row around the link did not open as well.
+    await expect(page.locator(".rowpanel")).toHaveCount(0);
   });
 });

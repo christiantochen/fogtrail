@@ -363,7 +363,7 @@ function DialogList({
             className="fkchip mono"
             title={`Open ${fk.label}`}
             aria-label={`Open ${fk.label}`}
-            onClick={fk.follow}
+            onClick={fk.open}
           >
             → {fk.label}
           </button>

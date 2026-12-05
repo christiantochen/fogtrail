@@ -322,6 +322,14 @@ test.describe("hiding columns", () => {
     await page
       .getByRole("button", { name: /customer_id 4417, open customers\.id/ })
       .click();
+    // The dialog asks for the right row, and so does the jump from it.
+    const dialog = page.getByRole("dialog", { name: "Row details" });
+    await expect(dialog.locator(".rowpanel__name")).toHaveText(
+      "customers · id 4417",
+    );
+    await dialog
+      .getByRole("button", { name: "Open customers filtered" })
+      .click();
     await expect(page.getByLabel("WHERE filter")).toHaveValue("`id` = 4417");
   });
 

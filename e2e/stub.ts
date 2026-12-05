@@ -801,15 +801,27 @@ export async function stubBackend(
                 ];
                 // The filter a followed foreign key sends: "`id` = 9021" or '"id" = 9021'.
                 const want = /[`"]id[`"]\s*=\s*(\d+)/.exec(filter)?.[1];
+                // A test can make one customer absent, or make a key match two rows.
+                const ws = window as unknown as {
+                  __missingCustomer?: string;
+                  __twinCustomer?: boolean;
+                };
+                let found = want
+                  ? all.filter(
+                      (r) => r[0] === want && r[0] !== ws.__missingCustomer,
+                    )
+                  : all;
+                if (want && ws.__twinCustomer) found = [...found, ...found];
+                const limit = a.count ?? 100;
                 return {
                   columns: [
                     { name: "id", typeName: "BIGINT" },
                     { name: "name", typeName: "VARCHAR" },
                     { name: "referred_by", typeName: "BIGINT" },
                   ],
-                  rows: want ? all.filter((r) => r[0] === want) : all,
+                  rows: found.slice(0, limit),
                   offset: 0,
-                  hasMore: false,
+                  hasMore: found.length > limit,
                 };
               }
               // `events` is long enough to page: 250 rows, 100 per page unless asked otherwise.
