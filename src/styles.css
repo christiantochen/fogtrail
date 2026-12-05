@@ -3380,7 +3380,8 @@ button.jchip--open:focus-visible {
 
 /* The peek at a foreign key's row: the row dialog, narrower, with a footer. */
 .rowdialog--peek {
-  width: min(640px, 100%);
+  /* Wider on a big window, so a wide table's search and filter tabs fit. */
+  width: min(clamp(640px, 50vw, 880px), 100%);
 }
 .rowdialog--peek .rowdialog__head .rowpanel__title {
   min-width: 0;

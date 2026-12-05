@@ -671,8 +671,12 @@ function DataGrid({
           peek={peek}
           onPeek={setPeek}
           onClose={() => {
+            const fromDialog = peek.fromDialog;
             setPeek(null);
             setDialog(null);
+            // The row dialog it came from is gone too; focus goes to the open row, as it does
+            // when the side panel closes.
+            if (fromDialog && open !== null) rowRefs.current[open]?.focus();
           }}
         />
       )}

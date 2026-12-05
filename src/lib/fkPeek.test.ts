@@ -34,7 +34,31 @@ describe("openPeek", () => {
   });
 });
 
+describe("openPeek, once it is open", () => {
+  it("keeps where it was opened from, whatever the later keys say", () => {
+    const p = openPeek(openPeek(null, t(48), false), t(31), true);
+    expect(p.fromDialog).toBe(false);
+  });
+});
+
 describe("stepBack", () => {
+  it("does not change the peek it was given", () => {
+    const p = openPeek(openPeek(null, t(48), true), t(31), false);
+    stepBack(p);
+    expect(p.trail).toEqual([t(48), t(31)]);
+  });
+  it("walks a trail of three back to its first key", () => {
+    let p = openPeek(
+      openPeek(openPeek(null, t(1), false), t(2), false),
+      t(3),
+      false,
+    );
+    p = stepBack(p)!;
+    expect(currentTarget(p)).toEqual(t(2));
+    p = stepBack(p)!;
+    expect(currentTarget(p)).toEqual(t(1));
+    expect(canStepBack(p)).toBe(false);
+  });
   it("goes back one key at a time", () => {
     const p = openPeek(openPeek(null, t(48), false), t(31), false);
     expect(canStepBack(p)).toBe(true);

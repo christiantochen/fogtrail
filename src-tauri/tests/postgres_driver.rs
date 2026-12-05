@@ -256,6 +256,37 @@ fn filtered(filter: &str) -> RowView {
 }
 
 #[tokio::test]
+async fn a_page_of_one_row_says_whether_more_match() {
+    // The peek at a foreign key's row reads one row: "more" tells that the key matches several.
+    let d = driver_or_skip!();
+    let several = d
+        .table_rows("public", "events", 0, 1, &filtered("id > 240"), "rows-test")
+        .await
+        .unwrap();
+    assert_eq!(several.rows.len(), 1);
+    assert!(several.has_more);
+    let single = d
+        .table_rows("public", "events", 0, 1, &filtered("id = 241"), "rows-test")
+        .await
+        .unwrap();
+    assert_eq!(single.rows.len(), 1);
+    assert!(!single.has_more);
+    let none = d
+        .table_rows(
+            "public",
+            "events",
+            0,
+            1,
+            &filtered("id = 9999"),
+            "rows-test",
+        )
+        .await
+        .unwrap();
+    assert!(none.rows.is_empty());
+    assert!(!none.has_more);
+}
+
+#[tokio::test]
 async fn a_filter_narrows_the_rows_and_still_pages() {
     let d = driver_or_skip!();
     let few = d

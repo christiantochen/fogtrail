@@ -597,6 +597,7 @@ export async function stubBackend(
               };
               const w = window as unknown as {
                 __rowDelay?: number;
+                __rowsAnswered?: number;
                 __rowCalls?: {
                   table: string;
                   offset: number;
@@ -617,6 +618,8 @@ export async function stubBackend(
               // A test can make reads slow, to look at the loading state.
               if (w.__rowDelay)
                 await new Promise((r) => setTimeout(r, w.__rowDelay));
+              // Counted when a read gets its answer, so a test can wait for a late one.
+              w.__rowsAnswered = (w.__rowsAnswered ?? 0) + 1;
               (w.__rowViews ??= []).push(a.view ?? {});
               if (w.__FAIL_ROWS__)
                 throw { kind: "sql", message: "SELECT command denied to user" };

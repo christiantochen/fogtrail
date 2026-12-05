@@ -2,7 +2,13 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { rowsKey, useRows, useStructure } from "../api/queries";
 import type { RowPage } from "../api/types";
-import { canStepBack, currentTarget, stepBack, type Peek } from "../lib/fkPeek";
+import {
+  canStepBack,
+  currentTarget,
+  openPeek,
+  stepBack,
+  type Peek,
+} from "../lib/fkPeek";
 import { liveHidden, loadHidden, shownIndexes } from "../lib/hiddenColumns";
 import { useUi } from "../state/ui";
 import { ArrowLeftIcon } from "./Icons";
@@ -118,11 +124,7 @@ function PeekRow({
           return ref
             ? {
                 label: ref.label,
-                open: () =>
-                  onPeek({
-                    ...peek,
-                    trail: [...peek.trail, ref.target],
-                  }),
+                open: () => onPeek(openPeek(peek, ref.target, false)),
               }
             : null;
         }}
