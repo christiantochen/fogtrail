@@ -9,6 +9,7 @@ import type {
   TableStructure,
 } from "../api/types";
 import { copyText } from "../lib/clipboard";
+import { openPeek, type Peek } from "../lib/fkPeek";
 import { clockLabel, PAGE_SIZES } from "../lib/pageSize";
 import { refreshAll } from "../lib/refreshAll";
 import {
@@ -31,7 +32,8 @@ import {
 import { useUi, type SqlTab } from "../state/ui";
 import { Dropdown } from "./Dropdown";
 import { FilterBar } from "./FilterBar";
-import { useForeignKeys, type FkLink } from "./useForeignKeys";
+import { FkPeekDialog } from "./FkPeekDialog";
+import { useForeignKeys, type FkLink, type FkRef } from "./useForeignKeys";
 import { ArrowLeftIcon } from "./Icons";
 import { ColumnsMenu } from "./ColumnsMenu";
 import {
@@ -353,7 +355,7 @@ function DataGrid({
   onRetry: () => void;
   onOffset: (offset: number) => void;
   /** Where a foreign-key value leads, if it does. */
-  linkFor: (row: number, column: string) => FkLink | null;
+  linkFor: (row: number, column: string) => FkRef | null;
   /** Columns left out of this page by the Columns menu. */
   hiddenCount: number;
 }) {
@@ -371,6 +373,14 @@ function DataGrid({
   }, [landed, stale, clearLanded]);
   // The row dialog: on the whole row (json null) or on one column's JSON.
   const [dialog, setDialog] = useState<{ json: number | null } | null>(null);
+  // The row a foreign key points at, in a dialog of its own. It takes the row dialog's place
+  // while it is open, and the arrow in its header brings that back.
+  const [peek, setPeek] = useState<Peek | null>(null);
+  const toLink = (ref: FkRef | null, fromDialog: boolean): FkLink | null =>
+    ref && {
+      label: ref.label,
+      open: () => setPeek((p) => openPeek(p, ref.target, fromDialog)),
+    };
   const pinned = useUi((s) => s.sqlPinned);
   const togglePinned = useUi((s) => s.togglePinnedColumn);
   const tableRef = useRef<HTMLTableElement>(null);
@@ -522,7 +532,11 @@ function DataGrid({
                       type={page.columns[i].typeName}
                       pin={pinOf(page.columns[i].name)}
                       name={page.columns[i].name}
-                      link={stale ? null : linkFor(r, page.columns[i].name)}
+                      link={
+                        stale
+                          ? null
+                          : toLink(linkFor(r, page.columns[i].name), false)
+                      }
                       onOpenJson={() => {
                         if (stale) return;
                         setOpen(r);
@@ -635,7 +649,7 @@ function DataGrid({
           onExpand={(json) => setDialog({ json })}
         />
       )}
-      {dialog && open !== null && page.rows[open] && (
+      {dialog && !peek && open !== null && page.rows[open] && (
         <RowDialog
           schema={schema}
           table={table}
@@ -647,9 +661,23 @@ function DataGrid({
           json={dialog.json}
           onMove={move}
           onJson={(json) => setDialog({ json })}
-          link={(column) => linkFor(open, column)}
+          link={(column) => toLink(linkFor(open, column), true)}
           hiddenCount={hiddenCount}
           onClose={() => setDialog(null)}
+        />
+      )}
+      {peek && (
+        <FkPeekDialog
+          peek={peek}
+          onPeek={setPeek}
+          onClose={() => {
+            const fromDialog = peek.fromDialog;
+            setPeek(null);
+            setDialog(null);
+            // The row dialog it came from is gone too; focus goes to the open row, as it does
+            // when the side panel closes.
+            if (fromDialog && open !== null) rowRefs.current[open]?.focus();
+          }}
         />
       )}
     </div>
@@ -734,7 +762,7 @@ function Cell({
           aria-label={`${name} ${value}, open ${link.label}`}
           onClick={(e) => {
             e.stopPropagation();
-            link.follow();
+            link.open();
           }}
           // Enter and Space on the link follow it, not open the row around it. Other keys
           // (arrows, shortcuts) still reach the row and the window.

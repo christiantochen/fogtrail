@@ -46,6 +46,7 @@ export function RowDialog({
   onJson,
   link,
   hiddenCount = 0,
+  peek,
   onClose,
 }: {
   schema: string;
@@ -65,6 +66,16 @@ export function RowDialog({
   link?: (column: string) => FkLink | null;
   /** Columns the Columns menu leaves out, which this dialog does not show. */
   hiddenCount?: number;
+  /**
+   * Set when this dialog shows the row a foreign key points at: it has its own heading, no
+   * arrows between rows, a footer, and a way back to the key or row it was opened from.
+   */
+  peek?: {
+    /** In place of the usual "schema.table · Row 1 of 1 · N columns". */
+    label: string;
+    footer: React.ReactNode;
+    onBack?: () => void;
+  };
   onClose: () => void;
 }) {
   const box = useRef<HTMLDivElement>(null);
@@ -235,7 +246,7 @@ export function RowDialog({
     >
       <div
         ref={box}
-        className={`rowdialog${wide || solo ? " rowdialog--tall" : ""}`}
+        className={`rowdialog${wide || solo ? " rowdialog--tall" : ""}${peek ? " rowdialog--peek" : ""}`}
         role="dialog"
         aria-modal="true"
         aria-label={solo ? columns[solo.index].name : "Row details"}
@@ -311,33 +322,53 @@ export function RowDialog({
         ) : (
           <>
             <div className="rowdialog__head">
+              {peek?.onBack && (
+                <button
+                  type="button"
+                  className="btn btn--small btn--icon"
+                  aria-label="Back"
+                  title="Back"
+                  onClick={peek.onBack}
+                >
+                  <ArrowLeftIcon />
+                </button>
+              )}
               <div className="rowpanel__title">
-                <span className="rowpanel__label">
-                  {schema}.{table} · {label} · {columns.length} columns
+                <span
+                  className="rowpanel__label"
+                  title={peek ? peek.label : undefined}
+                >
+                  {peek
+                    ? peek.label
+                    : `${schema}.${table} · ${label} · ${columns.length} columns`}
                   {hiddenCount > 0 ? ` · ${hiddenCount} hidden` : ""}
                 </span>
                 <span className="rowpanel__name mono">{title}</span>
               </div>
-              <button
-                type="button"
-                className="btn btn--small"
-                aria-label="Previous row"
-                title="Previous row (↑)"
-                disabled={position === 0}
-                onClick={() => move(-1)}
-              >
-                ↑
-              </button>
-              <button
-                type="button"
-                className="btn btn--small"
-                aria-label="Next row"
-                title="Next row (↓)"
-                disabled={position >= count - 1}
-                onClick={() => move(1)}
-              >
-                ↓
-              </button>
+              {!peek && (
+                <>
+                  <button
+                    type="button"
+                    className="btn btn--small"
+                    aria-label="Previous row"
+                    title="Previous row (↑)"
+                    disabled={position === 0}
+                    onClick={() => move(-1)}
+                  >
+                    ↑
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn--small"
+                    aria-label="Next row"
+                    title="Next row (↓)"
+                    disabled={position >= count - 1}
+                    onClick={() => move(1)}
+                  >
+                    ↓
+                  </button>
+                </>
+              )}
               <button
                 type="button"
                 className="btn btn--small"
@@ -403,6 +434,7 @@ export function RowDialog({
                 onCollapsed: (next) => setCollapsed(next),
               }}
             />
+            {peek && <div className="rowdialog__foot">{peek.footer}</div>}
           </>
         )}
       </div>
