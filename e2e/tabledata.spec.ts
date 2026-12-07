@@ -717,6 +717,28 @@ test.describe("the row dialog", () => {
     ).toBeChecked();
   });
 
+  test("a text column that holds JSON is a chip too, and plain words are not", async ({
+    page,
+  }) => {
+    await openRow(page, 0);
+    const d = dialog(page);
+    await expect(d.locator(".jsonchip")).toHaveCount(2);
+    await d
+      .locator(".jsonchip")
+      .nth(1)
+      .getByRole("button", { name: "Open" })
+      .click();
+    const solo = page.getByRole("dialog", { name: "meta" });
+    await expect(solo.locator(".code")).toContainText('"source": "web"');
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("Enter");
+    await page.keyboard.press("ArrowDown");
+    // Row 2 has "called twice" as plain text: no chip for it.
+    await expect(dialog(page)).toContainText("called twice");
+    await expect(dialog(page).locator(".jsonchip")).toHaveCount(1);
+  });
+
   test("a row without JSON in it still opens, with its columns in one list", async ({
     page,
   }) => {

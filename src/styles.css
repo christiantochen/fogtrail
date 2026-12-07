@@ -2459,28 +2459,6 @@ button.jchip--open:focus-visible {
   overflow-wrap: anywhere;
   white-space: pre-wrap;
 }
-.rowjson {
-  padding: 10px 0 0;
-}
-.rowjson + .rowjson {
-  border-top: 1px solid var(--border-soft);
-}
-.rowjson__head {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 0 16px;
-  font-size: 12px;
-  color: var(--muted);
-}
-.rowjson__spacer {
-  flex: 1;
-}
-.rowjson .code {
-  margin: 0;
-  max-height: none;
-  padding: 8px 16px 12px 8px;
-}
 .btn--square {
   width: 28px;
   padding: 0;
