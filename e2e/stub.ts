@@ -830,7 +830,9 @@ export async function stubBackend(
                   ],
                   rows: found
                     .slice(0, limit)
-                    .map((r) => [...r, ...extra.map(() => "x")]),
+                    .map((r) =>
+                      extra.length ? [...r, ...extra.map(() => "x")] : r,
+                    ),
                   offset: 0,
                   hasMore: found.length > limit,
                 };
