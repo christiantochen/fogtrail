@@ -3378,10 +3378,10 @@ button.jchip--open:focus-visible {
   border-top: 1px solid var(--border-soft);
 }
 
-/* The peek at a foreign key's row: the row dialog, narrower, with a footer. */
-.rowdialog--peek {
-  /* Wider on a big window, so a wide table's search and filter tabs fit. */
-  width: min(clamp(640px, 50vw, 880px), 100%);
+/* The peek at a foreign key's row: the row dialog, at the same width, with a footer. */
+.rowdialog--peek .rowdialog__bar {
+  /* On the smallest window the filter tabs wrap rather than run off the edge. */
+  flex-wrap: wrap;
 }
 .rowdialog--peek .rowdialog__head .rowpanel__title {
   min-width: 0;

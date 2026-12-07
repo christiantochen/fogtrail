@@ -422,6 +422,43 @@ test.describe("following a foreign key", () => {
     await expect(peek(page)).toContainText("Example Customer One");
   });
 
+  for (const [width, height] of [
+    [1190, 800],
+    [800, 600],
+  ]) {
+    test(`a wide table's peek keeps its toolbar and footer inside the dialog at ${width} px`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height });
+      await openOrders(page);
+      await page.evaluate(() => {
+        (window as unknown as { __wideCustomer: boolean }).__wideCustomer =
+          true;
+      });
+      await customerLink(page).click();
+      const dialog = peek(page);
+      await expect(
+        dialog.getByRole("group", { name: "Column kind" }),
+      ).toBeVisible();
+      const box = (await dialog.boundingBox())!;
+      const controls = [
+        dialog.getByPlaceholder("Find a column or a value"),
+        dialog.getByRole("group", { name: "Column kind" }),
+        dialog.getByLabel("Hide null"),
+        dialog.getByRole("button", { name: "Copy row as JSON" }),
+        dialog.getByRole("button", { name: /^Close/ }),
+        openFiltered(page),
+      ];
+      for (const control of controls) {
+        const b = (await control.boundingBox())!;
+        expect(b.x).toBeGreaterThanOrEqual(box.x);
+        expect(b.x + b.width).toBeLessThanOrEqual(box.x + box.width + 0.5);
+      }
+      // As wide as the row dialog is, not narrower.
+      expect(box.width).toBeGreaterThanOrEqual(Math.min(1100, width - 32) - 1);
+    });
+  }
+
   test("a key that matches several rows shows the first and says so", async ({
     page,
   }) => {

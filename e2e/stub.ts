@@ -808,6 +808,7 @@ export async function stubBackend(
                 const ws = window as unknown as {
                   __missingCustomer?: string;
                   __twinCustomer?: boolean;
+                  __wideCustomer?: boolean;
                 };
                 let found = want
                   ? all.filter(
@@ -816,13 +817,20 @@ export async function stubBackend(
                   : all;
                 if (want && ws.__twinCustomer) found = [...found, ...found];
                 const limit = a.count ?? 100;
+                // A test can give customers 25 more columns, so the dialog is a wide one.
+                const extra = ws.__wideCustomer
+                  ? Array.from({ length: 25 }, (_, i) => `col_${i + 1}`)
+                  : [];
                 return {
                   columns: [
                     { name: "id", typeName: "BIGINT" },
                     { name: "name", typeName: "VARCHAR" },
                     { name: "referred_by", typeName: "BIGINT" },
+                    ...extra.map((name) => ({ name, typeName: "VARCHAR" })),
                   ],
-                  rows: found.slice(0, limit),
+                  rows: found
+                    .slice(0, limit)
+                    .map((r) => [...r, ...extra.map(() => "x")]),
                   offset: 0,
                   hasMore: found.length > limit,
                 };
