@@ -251,9 +251,9 @@ test.describe("loading a new sort", () => {
       .locator("tbody tr")
       .first()
       .click();
-    await expect(
-      page.getByRole("complementary", { name: "Row details" }),
-    ).toHaveCount(0);
+    await expect(page.getByRole("dialog", { name: "Row details" })).toHaveCount(
+      0,
+    );
     await expect(
       page.getByRole("button", { name: "Copy rows" }),
     ).toBeDisabled();
@@ -268,7 +268,7 @@ test.describe("loading a new sort", () => {
       .first()
       .click();
     await expect(
-      page.getByRole("complementary", { name: "Row details" }),
+      page.getByRole("dialog", { name: "Row details" }),
     ).toBeVisible();
   });
 
@@ -401,74 +401,9 @@ test.describe("loading a new sort", () => {
   });
 });
 
-test.describe("the row panel", () => {
-  test("a click opens the row, JSON is laid out, Esc closes it", async ({
-    page,
-  }) => {
-    await openOrders(page);
-    await page
-      .getByRole("table", { name: "Rows of orders" })
-      .locator("tbody tr")
-      .nth(0)
-      .click();
-    const panel = page.getByRole("complementary", { name: "Row details" });
-    await expect(panel).toBeVisible();
-    await expect(panel).toContainText("Row 1 of 3");
-    await expect(panel).toContainText("orders · id 48213");
-    await expect(panel.getByText("184.50")).toBeVisible();
-    await expect(panel.getByText("NULL")).toBeVisible();
-    // The JSON is folded one level: the items are there, their fields are not.
-    const code = panel.locator(".code").first();
-    await expect(code).toContainText("2 fields");
-    await expect(code).not.toContainText('"sku"');
-    await code.getByRole("button", { name: "Expand block" }).first().click();
-    await expect(code).toContainText('"sku": "BK-114"');
-    await page.keyboard.press("Escape");
-    await expect(panel).toHaveCount(0);
-  });
-
-  test("a text column that holds JSON is shown as JSON, plain words are not", async ({
-    page,
-  }) => {
-    await openOrders(page);
-    const rows = page
-      .getByRole("table", { name: "Rows of orders" })
-      .locator("tbody tr");
-    const panel = page.getByRole("complementary", { name: "Row details" });
-    await rows.nth(0).click();
-    const meta = panel.locator("section.rowjson").filter({ hasText: "meta" });
-    await expect(meta).toContainText("json detected");
-    await expect(meta.locator(".code")).toContainText('"source": "web"');
-    // The grid cell is still plain text.
-    await expect(rows.nth(0).locator(".jchip")).toHaveCount(1);
-    await rows.nth(1).click();
-    await expect(panel.locator("section.rowjson")).toHaveCount(1);
-    await expect(panel).toContainText("called twice");
-    await expect(panel).not.toContainText("json detected");
-  });
-
-  test("Collapse all folds the blocks and Expand all opens them again", async ({
-    page,
-  }) => {
-    await openOrders(page);
-    const rows = page
-      .getByRole("table", { name: "Rows of orders" })
-      .locator("tbody tr");
-    await rows.nth(0).click();
-    const panel = page.getByRole("complementary", { name: "Row details" });
-    const items = panel.locator("section.rowjson").first();
-    await items.getByRole("button", { name: "Expand all" }).click();
-    await expect(items.locator(".code")).toContainText('"sku": "BK-207"');
-    await items.getByRole("button", { name: "Collapse all" }).click();
-    await expect(items.locator(".code")).not.toContainText('"sku"');
-  });
-});
-
 test.describe("the row dialog", () => {
   const dialog = (page: Page) =>
     page.getByRole("dialog", { name: "Row details" });
-  const panel = (page: Page) =>
-    page.getByRole("complementary", { name: "Row details" });
 
   async function openRow(page: Page, n = 0) {
     await openOrders(page);
@@ -479,13 +414,10 @@ test.describe("the row dialog", () => {
       .click();
   }
 
-  test("Expand opens the whole row with its JSON as chips, and Esc closes the dialog before the panel", async ({
+  test("a click opens the whole row with its JSON as chips, and Esc closes it, keeping the row highlighted and focused", async ({
     page,
   }) => {
     await openRow(page);
-    await panel(page)
-      .getByRole("button", { name: "Expand row in a dialog" })
-      .click();
     const d = dialog(page);
     await expect(d).toBeVisible();
     await expect(d).toContainText("Row 1 of 3");
@@ -497,20 +429,52 @@ test.describe("the row dialog", () => {
     await expect(d.getByRole("button", { name: "Close" })).toBeFocused();
     await page.keyboard.press("Escape");
     await expect(d).toHaveCount(0);
-    // The panel is still there, and focus went back to the button that opened the dialog.
-    await expect(panel(page)).toBeVisible();
-    await expect(
-      panel(page).getByRole("button", { name: "Expand row in a dialog" }),
-    ).toBeFocused();
+    // The row stays highlighted and has focus again.
+    const row = page
+      .getByRole("table", { name: "Rows of orders" })
+      .locator("tbody tr")
+      .nth(0);
+    await expect(row).toHaveAttribute("aria-current", "true");
+    await expect(row).toBeFocused();
+  });
+
+  test("Enter and Space on a focused row open the dialog too", async ({
+    page,
+  }) => {
+    await openOrders(page);
+    const rows = page
+      .getByRole("table", { name: "Rows of orders" })
+      .locator("tbody tr");
+    await rows.nth(1).focus();
+    await page.keyboard.press("Enter");
+    await expect(dialog(page)).toContainText("Row 2 of 3");
     await page.keyboard.press("Escape");
-    await expect(panel(page)).toHaveCount(0);
+    await expect(dialog(page)).toHaveCount(0);
+    await expect(rows.nth(1)).toBeFocused();
+    await page.keyboard.press("Space");
+    await expect(dialog(page)).toContainText("Row 2 of 3");
+  });
+
+  test("closing the dialog after the arrows puts focus on the row it ended on", async ({
+    page,
+  }) => {
+    await openRow(page);
+    await page.keyboard.press("ArrowDown");
+    await expect(dialog(page)).toContainText("Row 2 of 3");
+    await page.keyboard.press("Escape");
+    const rows = page
+      .getByRole("table", { name: "Rows of orders" })
+      .locator("tbody tr");
+    await expect(rows.nth(1)).toHaveAttribute("aria-current", "true");
+    await expect(rows.nth(1)).toBeFocused();
+    // The grid's own arrows only move focus; they open nothing.
+    await page.keyboard.press("ArrowDown");
+    await expect(rows.nth(2)).toBeFocused();
+    await expect(dialog(page)).toHaveCount(0);
   });
 
   test("the arrows move between rows inside the dialog", async ({ page }) => {
     await openRow(page);
-    await panel(page)
-      .getByRole("button", { name: "Expand row in a dialog" })
-      .click();
     const d = dialog(page);
     await expect(
       d.getByRole("button", { name: "Previous row" }),
@@ -525,9 +489,6 @@ test.describe("the row dialog", () => {
     page,
   }) => {
     await openRow(page);
-    await panel(page)
-      .getByRole("button", { name: "Expand row in a dialog" })
-      .click();
     const d = dialog(page);
     await page.keyboard.press("ArrowDown");
     await expect(d).toContainText("Row 2 of 3");
@@ -545,15 +506,8 @@ test.describe("the row dialog", () => {
     await expect(d).toContainText("Row 2 of 3");
   });
 
-  test("E opens the dialog from the panel and from a focused row", async ({
-    page,
-  }) => {
-    await openRow(page);
-    await panel(page).getByRole("button", { name: "Next row" }).focus();
-    await page.keyboard.press("e");
-    await expect(dialog(page)).toBeVisible();
-    await page.keyboard.press("Escape");
-    await page.keyboard.press("Escape");
+  test("E opens the dialog from a focused row", async ({ page }) => {
+    await openOrders(page);
     const row = page
       .getByRole("table", { name: "Rows of orders" })
       .locator("tbody tr")
@@ -563,13 +517,11 @@ test.describe("the row dialog", () => {
     await expect(dialog(page)).toContainText("orders · id 48212");
   });
 
-  test("a JSON value opens alone from the side panel, the fold button works there, and Esc steps back", async ({
+  test("a JSON value opens alone from the row dialog, the fold button works there, and Esc steps back", async ({
     page,
   }) => {
     await openRow(page);
-    await panel(page)
-      .getByRole("button", { name: "Expand items in a dialog" })
-      .click();
+    await dialog(page).locator('[data-open="5"]').click();
     const d = page.getByRole("dialog", { name: "items" });
     await expect(d).toBeVisible();
     await expect(d).toContainText("orders · id 48213 · Row 1 of 3");
@@ -591,9 +543,6 @@ test.describe("the row dialog", () => {
     page,
   }) => {
     await openRow(page);
-    await panel(page)
-      .getByRole("button", { name: "Expand row in a dialog" })
-      .click();
     const d = dialog(page);
     await d.locator('[data-open="5"]').click();
     const solo = page.getByRole("dialog", { name: "items" });
@@ -624,9 +573,6 @@ test.describe("the row dialog", () => {
 
   test("a click outside closes it, and Tab stays inside", async ({ page }) => {
     await openRow(page);
-    await panel(page)
-      .getByRole("button", { name: "Expand row in a dialog" })
-      .click();
     const d = dialog(page);
     for (let i = 0; i < 12; i++) await page.keyboard.press("Tab");
     expect(
@@ -681,9 +627,6 @@ test.describe("the row dialog", () => {
       .locator("tbody tr")
       .first()
       .click();
-    await panel(page)
-      .getByRole("button", { name: "Expand row in a dialog" })
-      .click();
     const d = dialog(page);
     await expect(d.locator(".rowdialog__count")).toHaveText(
       "Showing 24 of 24 columns",
@@ -721,9 +664,6 @@ test.describe("the row dialog", () => {
     page,
   }) => {
     await openRow(page);
-    await panel(page)
-      .getByRole("button", { name: "Expand row in a dialog" })
-      .click();
     const d = dialog(page);
     await expect(d.locator(".rowdialog__count")).toHaveText(
       "Showing 8 of 8 columns",
@@ -752,9 +692,6 @@ test.describe("the row dialog", () => {
     page,
   }) => {
     await openRow(page);
-    await panel(page)
-      .getByRole("button", { name: "Expand row in a dialog" })
-      .click();
     const d = dialog(page);
     await expect(d.locator(".nullchip")).toHaveCount(1);
     await expect(d.locator(".nullchip")).toHaveText("null");
@@ -773,9 +710,8 @@ test.describe("the row dialog", () => {
     await expect(d).toContainText("Row 2 of 3");
     await expect(hide).toBeChecked();
     await d.getByRole("button", { name: "Close" }).click();
-    await panel(page)
-      .getByRole("button", { name: "Expand row in a dialog" })
-      .click();
+    // Focus is back on the row, and Enter opens it again.
+    await page.keyboard.press("Enter");
     await expect(
       dialog(page).getByRole("checkbox", { name: "Hide null" }),
     ).toBeChecked();
@@ -785,9 +721,6 @@ test.describe("the row dialog", () => {
     page,
   }) => {
     await openRow(page, 2);
-    await panel(page)
-      .getByRole("button", { name: "Expand row in a dialog" })
-      .click();
     const d = dialog(page);
     await expect(d).toContainText("orders · id 48211");
     await expect(d.locator(".jsonchip")).toHaveCount(1);
@@ -802,7 +735,7 @@ test.describe("the row dialog", () => {
       .locator("tbody tr")
       .nth(0)
       .click();
-    const panel = page.getByRole("complementary", { name: "Row details" });
+    const panel = page.getByRole("dialog", { name: "Row details" });
     await expect(
       panel.getByRole("button", { name: "Previous row" }),
     ).toBeDisabled();
@@ -821,7 +754,7 @@ test.describe("the row dialog", () => {
     await openOrders(page);
     const filter = page.getByLabel("Filter tables");
     await filter.fill("ord");
-    await page.getByRole("table", { name: "Rows of orders" }).click();
+    await filter.blur();
     await expect(filter).not.toBeFocused();
     await page.waitForFunction(() => "__menu" in window);
     await page.evaluate(() =>
@@ -833,7 +766,7 @@ test.describe("the row dialog", () => {
     await expect(filter).toHaveValue("cus");
   });
 
-  test("the arrow keys move between rows from inside the panel", async ({
+  test("the arrow keys move between rows from inside the dialog", async ({
     page,
   }) => {
     await openOrders(page);
@@ -841,8 +774,8 @@ test.describe("the row dialog", () => {
       .getByRole("table", { name: "Rows of orders" })
       .locator("tbody tr");
     await rows.nth(0).click();
-    const panel = page.getByRole("complementary", { name: "Row details" });
-    // Opening the panel moves focus into it, so the keys work straight away.
+    const panel = page.getByRole("dialog", { name: "Row details" });
+    // Opening the dialog moves focus into it, so the keys work straight away.
     await page.keyboard.press("ArrowDown");
     await expect(panel).toContainText("Row 2 of 3");
     await page.keyboard.press("ArrowDown");
@@ -857,7 +790,7 @@ test.describe("the row dialog", () => {
     await expect(panel).toContainText("Row 1 of 3");
   });
 
-  test("the arrow keys leave the panel alone while typing or with a modifier", async ({
+  test("the arrow keys leave the dialog alone while typing or with a modifier", async ({
     page,
   }) => {
     await openOrders(page);
@@ -866,7 +799,7 @@ test.describe("the row dialog", () => {
       .locator("tbody tr")
       .nth(0)
       .click();
-    const panel = page.getByRole("complementary", { name: "Row details" });
+    const panel = page.getByRole("dialog", { name: "Row details" });
     await page.keyboard.press("Shift+ArrowDown");
     await page.keyboard.press("Alt+ArrowDown");
     await expect(panel).toContainText("Row 1 of 3");
@@ -890,7 +823,7 @@ test.describe("the row dialog", () => {
     await row.focus();
     await row.press("Enter");
     await expect(
-      page.getByRole("complementary", { name: "Row details" }),
+      page.getByRole("dialog", { name: "Row details" }),
     ).toContainText("id 48212");
   });
 
@@ -917,9 +850,6 @@ test.describe("the row dialog", () => {
 
   async function openDialog(page: Page, n = 0) {
     await openRow(page, n);
-    await panel(page)
-      .getByRole("button", { name: "Expand row in a dialog" })
-      .click();
     return dialog(page);
   }
 
@@ -1093,9 +1023,6 @@ test.describe("the row dialog", () => {
       .locator("td")
       .first()
       .click();
-    await panel(page)
-      .getByRole("button", { name: "Expand row in a dialog" })
-      .click();
     const d = dialog(page);
     const list = (await d.boundingBox())!;
     expect(Math.abs(list.width - 1344)).toBeLessThan(2);
@@ -1130,9 +1057,7 @@ test.describe("the row dialog", () => {
     await expect(find).toHaveValue("pending");
     await expect(d.getByRole("status")).toHaveText("1 of 1");
     await d.getByRole("button", { name: "Close" }).click();
-    await panel(page)
-      .getByRole("button", { name: "Expand row in a dialog" })
-      .click();
+    await page.keyboard.press("Enter");
     await expect(
       dialog(page).getByRole("searchbox", { name: "Find in row" }),
     ).toHaveValue("");
@@ -1173,29 +1098,11 @@ test.describe("the row dialog", () => {
     await expect(d).toHaveCount(0);
   });
 
-  test("Esc is kept from the OS while the side panel is open, wherever focus is", async ({
-    page,
-  }) => {
-    await openRow(page);
-    await expect(panel(page)).toBeVisible();
-    await recordEsc(page);
-    await page.evaluate(() => (document.activeElement as HTMLElement).blur());
-    await page.keyboard.press("Escape");
-    expect(await escSeen(page)).toEqual([true]);
-    // Focus was outside the panel, so it stays open; with focus inside, Esc still closes it.
-    await expect(panel(page)).toBeVisible();
-    await panel(page).getByRole("button", { name: "Close" }).focus();
-    await page.keyboard.press("Escape");
-    await expect(panel(page)).toHaveCount(0);
-  });
-
   test("searching a single JSON value covers only that value", async ({
     page,
   }) => {
     await openRow(page);
-    await panel(page)
-      .getByRole("button", { name: "Expand items in a dialog" })
-      .click();
+    await dialog(page).locator('[data-open="5"]').click();
     const d = page.getByRole("dialog", { name: "items" });
     const find = d.getByRole("searchbox", { name: "Find in value" });
     await find.fill("sku");

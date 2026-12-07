@@ -349,17 +349,13 @@ test.describe("PostgreSQL values and indexes", () => {
   test("a time with an offset also shows UTC in the row dialog", async ({
     page,
   }) => {
-    const expand = () =>
-      page.getByRole("button", { name: "Expand row in a dialog" });
     const dialog = () => page.getByRole("dialog", { name: "Row details" });
     await openOrders(page);
     await grid(page).locator("tbody tr").nth(2).locator("td").first().click();
-    await expand().click();
     await expect(dialog()).toContainText("= 2026-11-09 05:18:42 UTC");
     // A time already in UTC says nothing extra.
     await page.keyboard.press("Escape");
     await grid(page).locator("tbody tr").nth(0).locator("td").first().click();
-    await expand().click();
     await expect(dialog()).toContainText("09:42:07.5+00");
     await expect(dialog()).not.toContainText("= 2026");
   });

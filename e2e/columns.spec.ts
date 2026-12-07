@@ -187,7 +187,6 @@ test.describe("hiding columns", () => {
     expect(text).not.toContain("called twice");
     expect(text).not.toContain("Leave at front desk");
     await page.getByRole("row").nth(1).click();
-    await page.getByRole("button", { name: "Expand row in a dialog" }).click();
     const dialog = page.getByRole("dialog", { name: "Row details" });
     await expect(dialog).toContainText("6 columns · 2 hidden");
     await expect(dialog.locator('[data-col="notes"]')).toHaveCount(0);
@@ -199,23 +198,9 @@ test.describe("hiding columns", () => {
   }) => {
     await open(page);
     await page.getByRole("row").nth(1).click();
-    await page.getByRole("button", { name: "Expand row in a dialog" }).click();
     const dialog = page.getByRole("dialog", { name: "Row details" });
     await expect(dialog).toContainText("8 columns");
     await expect(dialog).not.toContainText("hidden");
-  });
-
-  test("hidden columns leave the side panel too", async ({ page }) => {
-    await open(page);
-    await menuButton(page).click();
-    await tick(page, "notes").uncheck({ force: true });
-    await tick(page, "meta").uncheck({ force: true });
-    await page.keyboard.press("Escape");
-    await page.getByRole("row").nth(2).click();
-    const panel = page.locator(".rowpanel");
-    await expect(panel).toContainText("total");
-    await expect(panel).not.toContainText("Leave at front desk");
-    await expect(panel).not.toContainText("called twice");
   });
 
   test("hiding the column the table is sorted by ends the sort", async ({

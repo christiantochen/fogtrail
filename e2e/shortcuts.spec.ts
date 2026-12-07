@@ -24,12 +24,7 @@ test.describe("the keyboard shortcuts sheet", () => {
     await page.keyboard.press("Shift+Slash");
     const d = sheet(page);
     await expect(d).toBeVisible();
-    for (const g of [
-      "Everywhere",
-      "Table rows",
-      "Row panel and dialog",
-      "Query editor",
-    ])
+    for (const g of ["Everywhere", "Table rows", "Row dialog", "Query editor"])
       await expect(d.getByRole("heading", { name: g })).toBeVisible();
     await expect(d.getByRole("heading", { name: /Key browser/ })).toHaveCount(
       0,
@@ -101,10 +96,6 @@ test.describe("the keyboard shortcuts sheet", () => {
       .getByRole("table", { name: "Rows of orders" })
       .locator("tbody tr")
       .first()
-      .click();
-    await page
-      .getByRole("complementary", { name: "Row details" })
-      .getByRole("button", { name: "Expand row in a dialog" })
       .click();
     const row = page.getByRole("dialog", { name: "Row details" });
     await expect(row).toBeVisible();

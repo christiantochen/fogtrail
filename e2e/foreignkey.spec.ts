@@ -117,7 +117,6 @@ test.describe("following a foreign key", () => {
     await expect(peek(page)).toHaveCount(0);
     await expect(customerLink(page)).toBeFocused();
     await expect(page.getByRole("button", { name: /^Back to/ })).toHaveCount(0);
-    await expect(page.locator(".rowpanel")).toHaveCount(0);
     await page.keyboard.press("Enter");
     await peek(page)
       .getByRole("button", { name: /^Close/ })
@@ -127,22 +126,7 @@ test.describe("following a foreign key", () => {
     await expect(page.getByLabel("WHERE filter")).toHaveValue("");
   });
 
-  test("Esc keeps the row that was open in the side panel", async ({
-    page,
-  }) => {
-    await openOrders(page);
-    await page.getByRole("row").nth(2).click();
-    await expect(page.locator(".rowpanel")).toContainText("Row 2 of 3");
-    await page
-      .getByRole("button", { name: /customer_id 4417, open customers\.id/ })
-      .click();
-    await expect(peek(page)).toContainText("Example Customer Two");
-    await page.keyboard.press("Escape");
-    await expect(peek(page)).toHaveCount(0);
-    await expect(page.locator(".rowpanel")).toContainText("Row 2 of 3");
-  });
-
-  test("Open customers filtered opens the table at that row, with the row open", async ({
+  test("Open customers filtered opens the table at that row, without opening any row", async ({
     page,
   }) => {
     await openOrders(page);
@@ -153,13 +137,11 @@ test.describe("following a foreign key", () => {
     ).toBeVisible();
     await expect(page.getByLabel("WHERE filter")).toHaveValue("`id` = 9021");
     await expect(page.getByText("Filtered · Rows 1–1")).toBeVisible();
-    // The row that was found is open in the side panel, without another click.
-    await expect(page.locator(".rowpanel")).toContainText(
-      "Example Customer One",
-    );
-    // One panel, for the customer that was found, not the order the click came from.
-    await expect(page.locator(".rowpanel")).toHaveCount(1);
-    await expect(page.locator(".rowpanel")).not.toContainText("48213");
+    // The row that was found is only listed: nothing opens until it is clicked.
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await expect(
+      page.getByRole("table", { name: "Rows of customers" }),
+    ).toContainText("Example Customer One");
     await expect(
       page.getByRole("button", { name: "Back to orders" }),
     ).toBeVisible();
@@ -227,7 +209,6 @@ test.describe("following a foreign key", () => {
   }) => {
     await openOrders(page);
     await page.getByRole("row").nth(1).click();
-    await page.getByRole("button", { name: "Expand row in a dialog" }).click();
     const dialog = peek(page);
     const chip = dialog.getByRole("button", { name: "Open customers.id" });
     await expect(chip).toHaveText("→ customers.id");
@@ -250,8 +231,11 @@ test.describe("following a foreign key", () => {
     await expect(
       page.getByRole("table", { name: "Rows of orders" }),
     ).toBeVisible();
-    // The side panel still has the order open, and focus is on its row, not lost.
-    await expect(page.locator(".rowpanel")).toContainText("Row 1 of 3");
+    // The order's row is still the highlighted one, and focus is on it, not lost.
+    await expect(page.getByRole("row").nth(1)).toHaveAttribute(
+      "aria-current",
+      "true",
+    );
     await expect(page.getByRole("row").nth(1)).toBeFocused();
   });
 
@@ -260,7 +244,6 @@ test.describe("following a foreign key", () => {
   }) => {
     await openOrders(page);
     await page.getByRole("row").nth(1).click();
-    await page.getByRole("button", { name: "Expand row in a dialog" }).click();
     await peek(page).getByRole("button", { name: "Open customers.id" }).click();
     await openFiltered(page).click();
     // The order's dialog does not come back over the customer.
@@ -484,9 +467,10 @@ test.describe("following a foreign key", () => {
     await expect(peek(page)).toContainText("Example Customer One");
     await openFiltered(page).click();
     await expect(page.getByLabel("WHERE filter")).toHaveValue("`id` = 9021");
-    await expect(page.locator(".rowpanel")).toContainText(
-      "Example Customer One",
-    );
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await expect(
+      page.getByRole("table", { name: "Rows of customers" }),
+    ).toContainText("Example Customer One");
     // Back goes to the place left last, in customers, and not to orders.
     await page.getByRole("button", { name: "Back to customers" }).click();
     await expect(page.getByLabel("WHERE filter")).toHaveValue("`id` = 4417");
@@ -516,7 +500,11 @@ test.describe("following a foreign key", () => {
     await first.focus();
     await page.keyboard.press("Enter");
     await expect(peek(page)).toContainText("Example Customer One");
-    // The row around the link did not open as well.
-    await expect(page.locator(".rowpanel")).toHaveCount(0);
+    // The row around the link did not open as well: there is only the peek.
+    await expect(page.getByRole("dialog")).toHaveCount(1);
+    await expect(page.getByRole("row").nth(1)).not.toHaveAttribute(
+      "aria-current",
+      "true",
+    );
   });
 });

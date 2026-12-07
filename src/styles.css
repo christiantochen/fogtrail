@@ -2417,21 +2417,6 @@ button.jchip--open:focus-visible {
 .code--raw {
   word-break: break-all;
 }
-.rowpanel {
-  flex: none;
-  width: 380px;
-  display: flex;
-  flex-direction: column;
-  border-left: 1px solid var(--border-soft);
-  background: var(--card);
-}
-.rowpanel__head {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 10px 12px;
-  border-bottom: 1px solid var(--border-soft);
-}
 .rowpanel__title {
   flex: 1;
   min-width: 0;
@@ -2451,11 +2436,6 @@ button.jchip--open:focus-visible {
   white-space: nowrap;
   font-size: 14px;
   font-weight: 500;
-}
-.rowpanel__body {
-  flex: 1;
-  min-height: 0;
-  overflow: auto;
 }
 .rowfields {
   display: grid;

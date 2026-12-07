@@ -12,7 +12,7 @@ Redis (and Redis-compatible servers such as Valkey and Dragonfly) came first, th
 
 Save connection profiles (host, port, ACL user, database, TLS) with passwords in your system keychain, then browse every common key type read-only: strings (with JSON colors), hashes, lists, sets, sorted sets and streams (with consumer groups). Search and a key-type filter run on the server, keys can be listed by soonest expiry, the folder delimiter is configurable, you can switch databases, and a Server info panel shows version, memory (with a usage bar when a limit is set), clients and keys per database. Valkey and Dragonfly are detected on connect.
 
-MySQL connections (tested with MySQL 8) browse the same way, read-only: pick a database, filter its tables (row counts are the server's estimates, shown with `~`), and read a table's rows 100, 250 or 500 at a time (a slow load has a Cancel button) or its structure (columns, indexes, foreign keys). Click a heading to sort, type a `WHERE` condition to filter (it is checked like the query editor), and click a row to see it laid out, with JSON over several lines. A value in a foreign key column is a link: click it to see the row it points to in a dialog (a key inside the dialog replaces it, and the arrow goes back a step), and its "Open … filtered" button opens the table at that row, with a Back button to return. A Columns button above the rows hides columns you do not need (per table, remembered); hidden columns also leave the row panels and Copy rows. NULL is shown apart from an empty string. A query editor runs one statement at a time and only reads: `SELECT`, `SHOW`, `DESCRIBE`, `EXPLAIN` and `WITH`. Anything else is refused before it is sent. Results stop at 1,000 rows, a statement is stopped after 30 seconds, and a running query can be cancelled. The editor colours keywords, strings, numbers and comments, and suggests table names, column names (for the tables in the statement, fetched only when needed), other databases after `name.`, and SQL keywords as you type. Tab takes the first suggestion, the arrow keys then Enter pick another, Esc closes the list and Ctrl+Space opens it by hand. It is built into the app, with no extra editor library.
+MySQL connections (tested with MySQL 8) browse the same way, read-only: pick a database, filter its tables (row counts are the server's estimates, shown with `~`), and read a table's rows 100, 250 or 500 at a time (a slow load has a Cancel button) or its structure (columns, indexes, foreign keys). Click a heading to sort, type a `WHERE` condition to filter (it is checked like the query editor), and click a row (or press Enter) to see it laid out in a dialog, with JSON over several lines, and ↑ ↓ to move between rows. A value in a foreign key column is a link: click it to see the row it points to in a dialog (a key inside the dialog replaces it, and the arrow goes back a step), and its "Open … filtered" button opens the table at that row, with a Back button to return. A Columns button above the rows hides columns you do not need (per table, remembered); hidden columns also leave the row dialog and Copy rows. NULL is shown apart from an empty string. A query editor runs one statement at a time and only reads: `SELECT`, `SHOW`, `DESCRIBE`, `EXPLAIN` and `WITH`. Anything else is refused before it is sent. Results stop at 1,000 rows, a statement is stopped after 30 seconds, and a running query can be cancelled. The editor colours keywords, strings, numbers and comments, and suggests table names, column names (for the tables in the statement, fetched only when needed), other databases after `name.`, and SQL keywords as you type. Tab takes the first suggestion, the arrow keys then Enter pick another, Esc closes the list and Ctrl+Space opens it by hand. It is built into the app, with no extra editor library.
 
 PostgreSQL connections (tested with PostgreSQL 16) work the same way, with the differences PostgreSQL has: a connection opens one database, and the sidebar picks a schema inside it (`public` first; built-in schemas are hidden until asked for). Tables, views, materialized views and foreign tables are listed, and the structure shows columns (identity and generated columns too), indexes (partial and expression ones included) and foreign keys. Names are quoted with double quotes, `jsonb` shows as JSON, and `timestamptz` keeps its offset. The query editor runs `SELECT`, `SHOW`, `EXPLAIN`, `VALUES` and `WITH`. The connection form takes a `postgres://` URL and an SSL mode. A JSON, `jsonb` or array chip in the grid opens that value on its own, as Formatted or Raw (Raw is the text exactly as the server sent it, which matters because `jsonb` reorders keys and big numbers do not survive formatting). A time with an offset also shows its UTC time in the row dialog, and an Indexes tab shows how each index was made.
 
@@ -112,30 +112,29 @@ Use Cmd on macOS and Ctrl on Windows.
 
 <!-- shortcuts:start -->
 
-| Shortcut             | Action                                             | Where                |
-| -------------------- | -------------------------------------------------- | -------------------- |
-| Cmd/Ctrl + K         | Quick open: tables, keys, connections              | Everywhere           |
-| Cmd/Ctrl + F         | Find: filter tables or keys, or search an open row | Everywhere           |
-| /                    | Jump to the filter                                 | Everywhere           |
-| Cmd/Ctrl + R         | Refresh                                            | Everywhere           |
-| Cmd/Ctrl + N         | New connection                                     | Everywhere           |
-| Shift + Cmd/Ctrl + O | Back to connections                                | Everywhere           |
-| ?                    | This list                                          | Everywhere           |
-| ↑ / ↓                | Move between rows                                  | Table rows           |
-| Enter                | Open the row panel (or Space)                      | Table rows           |
-| E                    | Expand the row in a dialog                         | Table rows           |
-| Shift + Cmd/Ctrl + C | Copy the table name                                | Table rows           |
-| ↑ / ↓                | Previous or next row                               | Row panel and dialog |
-| /                    | Find in the row                                    | Row panel and dialog |
-| E                    | Expand to a dialog (from the panel)                | Row panel and dialog |
-| Esc                  | Clear the search, then close                       | Row panel and dialog |
-| Cmd/Ctrl + Enter     | Run the query                                      | Query editor         |
-| Ctrl + Space         | Show suggestions                                   | Query editor         |
-| Tab                  | Accept a suggestion (or Enter)                     | Query editor         |
-| ↑ / ↓                | Move through keys                                  | Key browser (Redis)  |
-| ← / →                | Open or close a folder                             | Key browser (Redis)  |
-| Shift + Cmd/Ctrl + F | Find in the value                                  | Key browser (Redis)  |
-| Cmd/Ctrl + I         | Server info                                        | Key browser (Redis)  |
+| Shortcut             | Action                                             | Where               |
+| -------------------- | -------------------------------------------------- | ------------------- |
+| Cmd/Ctrl + K         | Quick open: tables, keys, connections              | Everywhere          |
+| Cmd/Ctrl + F         | Find: filter tables or keys, or search an open row | Everywhere          |
+| /                    | Jump to the filter                                 | Everywhere          |
+| Cmd/Ctrl + R         | Refresh                                            | Everywhere          |
+| Cmd/Ctrl + N         | New connection                                     | Everywhere          |
+| Shift + Cmd/Ctrl + O | Back to connections                                | Everywhere          |
+| ?                    | This list                                          | Everywhere          |
+| ↑ / ↓                | Move between rows                                  | Table rows          |
+| Enter                | Open the row (or Space)                            | Table rows          |
+| E                    | Open the row (same as Enter)                       | Table rows          |
+| Shift + Cmd/Ctrl + C | Copy the table name                                | Table rows          |
+| ↑ / ↓                | Previous or next row                               | Row dialog          |
+| /                    | Find in the row                                    | Row dialog          |
+| Esc                  | Clear the search, then close                       | Row dialog          |
+| Cmd/Ctrl + Enter     | Run the query                                      | Query editor        |
+| Ctrl + Space         | Show suggestions                                   | Query editor        |
+| Tab                  | Accept a suggestion (or Enter)                     | Query editor        |
+| ↑ / ↓                | Move through keys                                  | Key browser (Redis) |
+| ← / →                | Open or close a folder                             | Key browser (Redis) |
+| Shift + Cmd/Ctrl + F | Find in the value                                  | Key browser (Redis) |
+| Cmd/Ctrl + I         | Server info                                        | Key browser (Redis) |
 
 <!-- shortcuts:end -->
 

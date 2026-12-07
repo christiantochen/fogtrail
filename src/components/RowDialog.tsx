@@ -30,7 +30,7 @@ const FOCUSABLE =
 
 /**
  * A row in a big dialog over the table: every column in table order, or one JSON value on its
- * own (opened from the list, with a way back). It is for reading; the side panel is for looking
+ * own (opened from the list, with a way back). It is for reading; the grid is for looking
  * at rows one after another while the table stays in view.
  */
 export function RowDialog({
@@ -418,7 +418,6 @@ export function RowDialog({
               key={position}
               columns={columns}
               row={row}
-              variant="dialog"
               onOpenJson={open}
               dialog={{
                 find: { term, hits, current },

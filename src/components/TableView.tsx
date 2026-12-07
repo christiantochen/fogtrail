@@ -46,7 +46,6 @@ import { PinButton } from "./PinButton";
 import { useColumnPins } from "./useColumnPins";
 import { useDelayedFlag } from "./useDelayedFlag";
 import { RowDialog } from "./RowDialog";
-import { RowPanel } from "./RowPanel";
 
 /** One table or view: its rows and its structure. */
 export function TableView({
@@ -360,17 +359,6 @@ function DataGrid({
   hiddenCount: number;
 }) {
   const [open, setOpen] = useState<number | null>(null);
-  // After a jump along a key, the row that was found opens on its own, once.
-  const landed = useUi((s) => s.sqlLanded);
-  const clearLanded = useUi((s) => s.clearLanded);
-  const [landedSeen, setLandedSeen] = useState(false);
-  if (landed && !stale && !landedSeen) {
-    setLandedSeen(true);
-    if (page.rows.length > 0) setOpen(0);
-  }
-  useEffect(() => {
-    if (landed && !stale) clearLanded();
-  }, [landed, stale, clearLanded]);
   // The row dialog: on the whole row (json null) or on one column's JSON.
   const [dialog, setDialog] = useState<{ json: number | null } | null>(null);
   // The row a foreign key points at, in a dialog of its own. It takes the row dialog's place
@@ -393,6 +381,21 @@ function DataGrid({
       ? { left: lefts[name], last: name === live[live.length - 1] }
       : undefined;
   const rowRefs = useRef<(HTMLTableRowElement | null)[]>([]);
+  // A click, Enter, Space or E on a row opens it in the dialog.
+  const openRow = (r: number) => {
+    setOpen(r);
+    setDialog({ json: null });
+  };
+  // Closing the dialog puts focus back on the row that is highlighted, which may be another
+  // one than it opened on after the arrows.
+  const dialogShown = dialog !== null;
+  const wasShown = useRef(false);
+  useEffect(() => {
+    if (wasShown.current && !dialogShown && open !== null) {
+      rowRefs.current[open]?.focus();
+    }
+    wasShown.current = dialogShown;
+  }, [dialogShown, open]);
   const move = (delta: number) => {
     const next =
       open === null
@@ -500,23 +503,18 @@ function DataGrid({
                   className={open === r ? "sqlrow sqlrow--open" : "sqlrow"}
                   aria-current={open === r ? "true" : undefined}
                   onClick={() => {
-                    if (!stale) setOpen(r);
+                    if (!stale) openRow(r);
                   }}
                   onKeyDown={(e) => {
                     if (stale && e.key !== "ArrowDown" && e.key !== "ArrowUp")
                       return;
-                    if (e.key === "Enter" || e.key === " ") {
-                      e.preventDefault();
-                      setOpen(r);
-                    } else if (
-                      e.key === "e" &&
-                      !e.metaKey &&
-                      !e.ctrlKey &&
-                      !e.altKey
+                    if (
+                      e.key === "Enter" ||
+                      e.key === " " ||
+                      (e.key === "e" && !e.metaKey && !e.ctrlKey && !e.altKey)
                     ) {
                       e.preventDefault();
-                      setOpen(r);
-                      setDialog({ json: null });
+                      openRow(r);
                     } else if (e.key === "ArrowDown" || e.key === "ArrowUp") {
                       e.preventDefault();
                       rowRefs.current[
@@ -633,22 +631,6 @@ function DataGrid({
           </button>
         </div>
       </div>
-      {open !== null && page.rows[open] && (
-        <RowPanel
-          table={table}
-          columns={page.columns}
-          row={page.rows[open]}
-          position={open}
-          count={page.rows.length}
-          onMove={move}
-          onClose={() => {
-            const was = open;
-            setOpen(null);
-            rowRefs.current[was]?.focus();
-          }}
-          onExpand={(json) => setDialog({ json })}
-        />
-      )}
       {dialog && !peek && open !== null && page.rows[open] && (
         <RowDialog
           schema={schema}
@@ -671,12 +653,9 @@ function DataGrid({
           peek={peek}
           onPeek={setPeek}
           onClose={() => {
-            const fromDialog = peek.fromDialog;
+            // The row dialog it came from is gone too; focus goes to the open row.
             setPeek(null);
             setDialog(null);
-            // The row dialog it came from is gone too; focus goes to the open row, as it does
-            // when the side panel closes.
-            if (fromDialog && open !== null) rowRefs.current[open]?.focus();
           }}
         />
       )}
