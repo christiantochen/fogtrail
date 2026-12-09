@@ -19,7 +19,6 @@ import {
 } from "../lib/sql";
 import { Marked } from "./Marked";
 import type { FkLink } from "./useForeignKeys";
-import { JsonSection } from "./JsonSection";
 import { Chevron, CopyIcon, FolderIcon, Lock, Pin } from "./Icons";
 
 /** A column name that wraps after an underscore, not in the middle of a word, with search matches marked. */
@@ -105,60 +104,23 @@ function JsonChip({
 }
 
 /**
- * What a row holds. The side panel lists its plain columns, then its JSON values (folded one
- * level, one can be sent to the dialog). The dialog lists every column in table order: a null
- * is a small chip, a JSON value is a chip with an Open button.
+ * What a row holds, for the dialog: every column in table order. A null is a small chip, a
+ * JSON value is a chip with an Open button.
  */
 export function RowBody({
   columns,
   row,
-  variant,
-  onExpand,
   onOpenJson,
   dialog,
 }: {
   columns: ResultColumn[];
   row: (string | null)[];
-  variant: "panel" | "dialog";
-  /** Panel only: open the dialog on this column's JSON. */
-  onExpand?: (column: number) => void;
-  /** Dialog only: show this column's JSON value on its own. */
+  /** Show this column's JSON value on its own. */
   onOpenJson?: (column: number) => void;
-  /** Dialog only: what the list needs besides the row. */
+  /** What the list needs besides the row. */
   dialog?: DialogOptions;
 }) {
-  const { plain, json } = useMemo(() => splitRow(columns, row), [columns, row]);
-
-  if (variant === "panel") {
-    return (
-      <div className="rowpanel__body">
-        <dl className="rowfields">
-          {plain.map((i) => (
-            <div key={columns[i].name} className="rowfields__item">
-              <dt className="mono">
-                <Breakable name={columns[i].name} />
-              </dt>
-              {row[i] === null ? (
-                <dd className="mono sqlgrid__null">NULL</dd>
-              ) : (
-                <dd className="mono">{row[i]}</dd>
-              )}
-            </div>
-          ))}
-        </dl>
-        {json.map((f) => (
-          <JsonSection
-            key={f.index}
-            name={columns[f.index].name}
-            field={f}
-            startFolded
-            onExpand={onExpand ? () => onExpand(f.index) : undefined}
-          />
-        ))}
-      </div>
-    );
-  }
-
+  const { json } = useMemo(() => splitRow(columns, row), [columns, row]);
   return (
     <DialogList
       columns={columns}

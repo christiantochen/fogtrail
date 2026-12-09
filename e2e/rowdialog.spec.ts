@@ -24,10 +24,6 @@ async function openDialog(page: Page, table: string) {
     .locator("tbody tr")
     .first()
     .click();
-  await page
-    .getByRole("complementary", { name: "Row details" })
-    .getByRole("button", { name: "Expand row in a dialog" })
-    .click();
   return page.getByRole("dialog", { name: "Row details" });
 }
 
@@ -185,10 +181,6 @@ test.describe("the row dialog list", () => {
       .getByRole("table", { name: "Rows of orders" })
       .locator("tbody tr")
       .first()
-      .click();
-    await page
-      .getByRole("complementary", { name: "Row details" })
-      .getByRole("button", { name: "Expand row in a dialog" })
       .click();
     const d = page.getByRole("dialog", { name: "Row details" });
     await expect(d.locator(".rowband .rowfields__id")).toHaveText(["status"]);

@@ -30,7 +30,7 @@ export interface AreaInfo {
 export const AREAS: AreaInfo[] = [
   { id: "everywhere", title: "Everywhere" },
   { id: "tables", title: "Table rows", store: "sql" },
-  { id: "rows", title: "Row panel and dialog", store: "sql" },
+  { id: "rows", title: "Row dialog", store: "sql" },
   { id: "editor", title: "Query editor", store: "sql" },
   { id: "keys", title: "Key browser (Redis)", store: "keyValue" },
 ];
@@ -62,8 +62,8 @@ export const SHORTCUTS: Shortcut[] = [
     keys: ["up", "down"],
     either: true,
   },
-  { area: "tables", label: "Open the row panel (or Space)", keys: ["enter"] },
-  { area: "tables", label: "Expand the row in a dialog", keys: ["E"] },
+  { area: "tables", label: "Open the row (or Space)", keys: ["enter"] },
+  { area: "tables", label: "Open the row (same as Enter)", keys: ["E"] },
   { area: "tables", label: "Copy the table name", keys: ["shift", "mod", "C"] },
 
   {
@@ -73,7 +73,6 @@ export const SHORTCUTS: Shortcut[] = [
     either: true,
   },
   { area: "rows", label: "Find in the row", keys: ["/"] },
-  { area: "rows", label: "Expand to a dialog (from the panel)", keys: ["E"] },
   { area: "rows", label: "Clear the search, then close", keys: ["esc"] },
 
   { area: "editor", label: "Run the query", keys: ["mod", "enter"] },
