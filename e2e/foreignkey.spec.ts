@@ -422,6 +422,52 @@ test.describe("following a foreign key", () => {
     await expect(peek(page)).toContainText("Example Customer One");
   });
 
+  for (const [width, height] of [
+    [1190, 800],
+    [800, 600],
+  ]) {
+    test(`a wide table's peek keeps its toolbar and footer inside the dialog at ${width} px`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height });
+      await openOrders(page);
+      await page.evaluate(() => {
+        (window as unknown as { __wideCustomer: boolean }).__wideCustomer =
+          true;
+      });
+      await customerLink(page).click();
+      const dialog = peek(page);
+      // The wide row has arrived (its groups and kind tabs come with it) before anything is measured.
+      await expect(
+        dialog.getByRole("group", { name: "Column kind" }),
+      ).toBeVisible();
+      await expect(dialog).toContainText("col_25");
+      const controls = [
+        dialog.getByPlaceholder("Find a column or a value"),
+        dialog.getByRole("group", { name: "Column kind" }),
+        dialog.locator(".rowdialog__check"),
+        dialog.getByRole("button", { name: "Copy row as JSON" }),
+        dialog.getByRole("button", { name: /^Close/ }),
+        openFiltered(page),
+      ];
+      for (const control of controls) await expect(control).toBeVisible();
+      // Every control is inside the dialog, across and down (a wrapped bar is taller).
+      await expect(async () => {
+        const box = (await dialog.boundingBox())!;
+        for (const control of controls) {
+          const b = (await control.boundingBox())!;
+          expect(b.x).toBeGreaterThanOrEqual(box.x - 0.5);
+          expect(b.x + b.width).toBeLessThanOrEqual(box.x + box.width + 0.5);
+          expect(b.y).toBeGreaterThanOrEqual(box.y - 0.5);
+          expect(b.y + b.height).toBeLessThanOrEqual(box.y + box.height + 0.5);
+        }
+      }).toPass();
+      const box = (await dialog.boundingBox())!;
+      // As wide as the row dialog is, not narrower.
+      expect(box.width).toBeGreaterThanOrEqual(Math.min(1100, width - 32) - 1);
+    });
+  }
+
   test("a key that matches several rows shows the first and says so", async ({
     page,
   }) => {
